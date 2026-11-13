@@ -2,7 +2,7 @@
 name: imc-publish
 slug: imc-publish
 description: Publish posts, images, and videos to your connected social channels (Instagram, TikTok, Facebook, YouTube, LinkedIn, Threads, Google Business, Telegram) through the InstallMyClaw workspace. Use when the user wants to publish, schedule, or check the status of social media content — including videos they just generated with an AI video tool. Triggers: "publish", "post to", "发布", "发帖", "schedule a post", platform names.
-version: 1.2.2
+version: 1.2.3
 author: InstallMyClaw
 license: MIT
 repository: https://github.com/junwei1213/imc-publish
@@ -176,6 +176,16 @@ Poll until status is terminal (`published` / `partial` / `failed` /
 `cancelled`) — scheduled posts stay `scheduled` until their time. On
 `partial`, list which platform succeeded and which failed with the reason.
 `list` shows recent posts.
+
+To take a scheduled post back before it goes out:
+
+```bash
+python3 scripts/imc_publish.py cancel <post_id>
+```
+
+Only status `cancelled` in the answer means it will not go out. The API
+refuses (HTTP 409) once the post is publishing or published, or less than
+five minutes from its time — say that; never report such a post as cancelled.
 
 ### Trusted mode
 

@@ -14,6 +14,7 @@ Commands:
   confirm <draft_id> <confirm_token>       Publish a prepared draft
   post --caption C --platforms a,b [...]   One-call publish (trusted keys only)
   status <post_id>                         Check publish status (per-platform results)
+  cancel <post_id>                         Take a scheduled post back before it goes out
   list [--limit N]                         Recent posts from this workspace
   update                                   Update this skill to the latest version
 """
@@ -33,7 +34,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-__version__ = "1.2.2"  # PUBLISH-ALL-FORMATS-20261024
+__version__ = "1.2.3"  # SCHED-CANCEL-20261113
 
 BASE = os.environ.get("IMC_PUBLISH_BASE", "https://dashboard.installmyclaw.com").rstrip("/")
 SOURCE_TARBALL = "https://codeload.github.com/junwei1213/imc-publish/tar.gz/refs/heads/main"
@@ -361,6 +362,13 @@ def cmd_status(args) -> None:
     _print(_request("GET", f"/v1/publish/posts/{int(args.post_id)}"))
 
 
+def cmd_cancel(args) -> None:
+    """Take a scheduled post back. The API refuses (HTTP 409) once the post is publishing, published,
+    or less than five minutes from its time: nothing that is out is ever deleted here.
+    Cancelling a cancelled post answers it as it is, so a gateway hiccup is safe to retry."""
+    _print(_request("POST", f"/v1/publish/posts/{int(args.post_id)}/cancel", retries=2))
+
+
 def cmd_list(args) -> None:
     _print(_request("GET", f"/v1/publish/posts?limit={int(args.limit)}"))
 
@@ -425,6 +433,10 @@ def main() -> None:
     status = sub.add_parser("status")
     status.add_argument("post_id")
     status.set_defaults(fn=cmd_status)
+
+    cancel = sub.add_parser("cancel", help="take a scheduled post back before it goes out")
+    cancel.add_argument("post_id")
+    cancel.set_defaults(fn=cmd_cancel)
 
     listing = sub.add_parser("list")
     listing.add_argument("--limit", default=20)
