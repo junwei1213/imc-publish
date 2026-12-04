@@ -2,7 +2,7 @@
 name: imc-publish
 slug: imc-publish
 description: Publish posts, images, and videos to your connected social channels (Instagram, TikTok, Facebook, YouTube, LinkedIn, Threads, Google Business, Telegram) through the InstallMyClaw workspace. Use when the user wants to publish, schedule, or check the status of social media content — including videos they just generated with an AI video tool. Triggers: "publish", "post to", "发布", "发帖", "schedule a post", platform names.
-version: 1.2.3
+version: 1.2.4
 author: InstallMyClaw
 license: MIT
 repository: https://github.com/junwei1213/imc-publish
@@ -37,10 +37,11 @@ The client is `scripts/imc_publish.py` (python3, no dependencies). It needs:
   write it into files in a repo.
 - `IMC_PUBLISH_BASE` — optional, defaults to `https://dashboard.installmyclaw.com`.
 - `IMC_PUBLISH_BRAND_ID` — required when the workspace has multiple Brands.
-  Set it to the exact Brand this bot is allowed to publish for. For a
-  persistent local binding, store only the non-secret Brand ID in
-  `~/.config/imc-publish/brand_id`. The `--brand-id` option overrides this
-  default for one request.
+  Run `python3 scripts/imc_publish.py brands` to list every connected Brand and
+  its `brand_id`. Set `IMC_PUBLISH_BRAND_ID` to the exact Brand this bot is
+  allowed to publish for. For a persistent local binding, store only the
+  non-secret Brand ID in `~/.config/imc-publish/brand_id`. The `--brand-id`
+  option overrides this default for one request.
 
 If the key is missing, stop and ask the user to set it. Never ask the user to
 paste the key into the chat.
@@ -78,6 +79,18 @@ stays managed.
 ## Workflow
 
 ### 1. See what's connected
+
+If the workspace may have multiple Brands (or if `accounts` returns HTTP 422
+asking for `brand_id`), discover the connected Brands first:
+
+```bash
+python3 scripts/imc_publish.py brands
+```
+
+This returns each connected Brand's `brand_id`, `name`, `platforms`, and
+`account_count`, plus `multi_brand`. When `multi_brand` is true and the user
+has not specified which Brand to use, ask them before continuing — never guess
+a Brand. Then pass `--brand-id BRAND_ID` on subsequent calls:
 
 ```bash
 python3 scripts/imc_publish.py accounts
@@ -177,7 +190,7 @@ Poll until status is terminal (`published` / `partial` / `failed` /
 `partial`, list which platform succeeded and which failed with the reason.
 `list` shows recent posts.
 
-To take a scheduled post back before it goes out:
+To take a scheduled post back before it goes out (SCHED-CANCEL-20261113):
 
 ```bash
 python3 scripts/imc_publish.py cancel <post_id>
@@ -224,6 +237,10 @@ Status responses distinguish notification state, queue acceptance, transport sta
 
 
 <!-- IMCPUB-DUPCAP-RETRY-20260924 -->
+## 9:16 stories: never upscale
+
+For 9:16 stories, never upscale the source video. Keep its original resolution and, only if needed, pad it to 9:16 with ffmpeg `scale`+`pad` (blurred background or black bars) without scaling above the source size. If the original mp4 already meets the platform minimum (see `references/platforms.md`), publish the original as-is. If the source is below the platform minimum, tell the owner the source is low-resolution instead of silently upscaling.
+
 ## Several videos, one caption
 
 People often send two or more videos and then one caption for all of them.
@@ -243,3 +260,16 @@ People often send two or more videos and then one caption for all of them.
 - Uploads and drafts retry automatically on a gateway error; `confirm` never
   retries. If `confirm` fails, check `list` before trying again so nothing is
   posted twice.
+
+<!-- IMCPUB-VIDEO-QUALITY-20261025 -->
+## Video quality check (stories and Reels)
+
+Before queuing or publishing any video to an Instagram/Facebook story or Reel:
+
+1. Run `ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 <file>` (apply rotation metadata if present).
+2. If the video came from a WhatsApp inbound message and is below about 720x1280 (short side < 720), do not publish silently. Reply ONCE in the same chat/group asking the sender to resend it with the HD button on, or as a Document (file), so the original quality is kept. Then wait for the resend. If the sender says the original is not available or says go ahead, publish as-is. Never upscale for Instagram.
+3. If the source is not 9:16, pad it to 9:16 (blurred or black background). Never scale above the source size and never stretch.
+4. Facebook story needs at least 540x960. Below that, follow the "9:16 stories: never upscale" rule above: tell the owner the source is low-resolution and do not silently upscale.
+5. Ask once per video. Never block text or image posts.
+<!-- /IMCPUB-VIDEO-QUALITY-20261025 -->
+<!-- PUBLISH-BRANDS-SELFDISCOVER-20261204 -->

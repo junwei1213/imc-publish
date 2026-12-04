@@ -7,6 +7,7 @@ Environment:
   IMC_PUBLISH_BRAND_ID  recommended when a workspace has multiple Brands
 
 Commands:
+  brands                                   List Brands connected to this workspace
   accounts                                 List connected social accounts
   sync-accounts                            Sync accounts for one exact Brand
   upload <file>                            Upload local media, prints hosted URL
@@ -34,7 +35,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-__version__ = "1.2.3"  # SCHED-CANCEL-20261113
+__version__ = "1.2.4"  # SCHED-CANCEL-20261113 PUBLISH-BRANDS-SELFDISCOVER-20261204
 
 BASE = os.environ.get("IMC_PUBLISH_BASE", "https://dashboard.installmyclaw.com").rstrip("/")
 SOURCE_TARBALL = "https://codeload.github.com/junwei1213/imc-publish/tar.gz/refs/heads/main"
@@ -253,6 +254,10 @@ def _require_brand_scope(response: object, requested_brand_id: str) -> object:
     return response
 
 
+def cmd_brands(_args) -> None:
+    _print(_request("GET", "/v1/publish/brands"))
+
+
 def cmd_accounts(args) -> None:
     brand_id = _brand_id(args)
     query = "?" + urllib.parse.urlencode({"brand_id": brand_id}) if brand_id else ""
@@ -404,6 +409,9 @@ def _add_draft_args(parser: argparse.ArgumentParser) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="imc-publish", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+
+    brands = sub.add_parser("brands", help="list Brands connected to this workspace")
+    brands.set_defaults(fn=cmd_brands)
 
     accounts = sub.add_parser("accounts")
     accounts.add_argument("--brand-id", help="override IMC_PUBLISH_BRAND_ID")
